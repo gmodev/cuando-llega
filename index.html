@@ -134,8 +134,6 @@
   dialog input { margin-bottom: .9rem; border-color: var(--noche); background: #fff; }
   dialog .error { color: #a3241b; }
   .horario { display: block; }
-  #horarios { margin: .3rem 0 .5rem; }
-  #horarios .horario { font-size: 1.125rem; font-weight: 600; }
   .botones { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .6rem; }
   .botones .boton { min-height: 2.75rem; padding: .3rem .5rem; }
   dialog::backdrop { background: rgb(4 28 29 / .75); }
@@ -164,7 +162,6 @@
     </svg>
     <h1>¿Cuándo llega?</h1>
     <p class="bajada" id="bajada"></p>
-    <p id="horarios" hidden></p>
     <p class="probable"><span class="estrella" aria-hidden="true">★</span> Fecha probable: <b>2 de enero</b></p>
     <p class="cantidad" id="cantidad"></p>
   </header>
@@ -222,7 +219,7 @@
     <div id="calendario-admin"></div>
     <div class="acciones"><button class="boton" id="agregar" type="button">Agregar a alguien sin celular</button></div>
     <p class="error" id="error-admin" role="alert"></p>
-    <p class="nota">Debajo de cada nombre, cuándo eligió. Esos horarios solo los ves vos.</p>
+    <p class="nota">Debajo de cada nombre, cuándo eligió. Si fue desde Argentina, ves las dos horas.</p>
     <ul class="lista" id="lista-admin"></ul>
   </section>
 </main>
@@ -328,6 +325,12 @@ function diasDelMes(anio, mes) {
     `${anio}-${String(mes).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`);
 }
 
+// País según la zona horaria del celular. No usa la ubicación ni pide permiso.
+function paisDeZona(zona) {
+  if (/^America\/(Argentina\/.+|Buenos_Aires|Catamarca|Cordoba|Jujuy|Mendoza|Rosario)$/.test(zona)) return 'AR';
+  return ['Europe/Madrid', 'Africa/Ceuta', 'Atlantic/Canary'].includes(zona) ? 'ES' : null;
+}
+
 // De hora de España a hora de Argentina. Son 4 horas de diferencia hasta el 28/3/2027,
 // cuando España cambia la hora; el juego termina mucho antes.
 function enArgentina(fecha, hora) {
@@ -404,7 +407,6 @@ function crear(etiqueta, clase, texto) {
 
 function mostrarPantalla(cual) {
   for (const id of ['p-aviso', 'p-elegir', 'p-todos', 'p-admin']) $(id).hidden = id !== cual;
-  if (cual !== 'p-todos') $('horarios').hidden = true;
 }
 
 function mostrarAviso(texto, conReintento) {
@@ -530,16 +532,11 @@ function mostrarElegir(cantidad) {
 function mostrarTodos(personas, nacimiento) {
   const fechaReal = nacimiento && nacimiento.fecha_real;
   const yo = memoria.leer();
-  $('bajada').textContent = fechaReal ? `¡Ya nació! Llegó el ${enTextoLargo(fechaReal)}.` : '¡Listo! Ahora a esperar.';
+  $('bajada').textContent = fechaReal ? `¡Ya nació! Llegó el ${enTextoLargo(fechaReal)} a las ${nacimiento.hora_real}, hora de España.` : '¡Listo! Ahora a esperar.';
   const grupos = agruparPorFecha(personas);
   mostrarCantidad(personas.length);
   mostrarCalendarioTodos('calendario-todos', grupos, yo, fechaReal);
   $('ganadores').hidden = !fechaReal;
-  $('horarios').hidden = !fechaReal;
-  if (fechaReal) {
-    $('horarios').replaceChildren(crearHorario('🇪🇸', 'España', fechaReal, nacimiento.hora_real),
-      crearHorario('🇦🇷', 'Argentina', ...enArgentina(fechaReal, nacimiento.hora_real)));
-  }
   if (fechaReal) [$('g-titulo').textContent, $('g-detalle').textContent] = textoGanadores(personas);
   $('nota').hidden = Boolean(fechaReal) || !quedanDias(hoy);
   $('lista').replaceChildren(...grupos.map(([fecha, grupo]) => {
@@ -560,13 +557,23 @@ function mostrarTodos(personas, nacimiento) {
   mostrarPantalla('p-todos');
 }
 
-function crearHorario(bandera, pais, fecha, hora) {
-  const fila = crear('small', 'horario');
-  const icono = crear('span', '', bandera);
-  icono.setAttribute('role', 'img');
-  icono.setAttribute('aria-label', pais);
-  fila.append(icono, ` ${enTexto(fecha)}, ${hora}`);
-  return fila;
+// Cuándo eligió. Desde Argentina: su hora y la de España. Desde España: solo esa.
+// Si no se sabe el país, la de España sin bandera.
+function crearHorarios(pais, fecha, hora) {
+  const fila = (bandera, nombre, f, h) => {
+    const e = crear('small', 'horario');
+    if (bandera) {
+      const icono = crear('span', '', bandera);
+      icono.setAttribute('role', 'img');
+      icono.setAttribute('aria-label', nombre);
+      e.append(icono, ' ');
+    }
+    e.append(`${enTexto(f)}, ${h}`);
+    return e;
+  };
+  if (!pais) return [fila('', '', fecha, hora)];
+  const espana = fila('🇪🇸', 'España', fecha, hora);
+  return pais === 'AR' ? [fila('🇦🇷', 'Argentina', ...enArgentina(fecha, hora)), espana] : [espana];
 }
 
 function mostrarAdmin(estado) {
@@ -586,11 +593,8 @@ function mostrarAdmin(estado) {
     corregir.addEventListener('click', () => abrirCorreccion(p));
     borrar.addEventListener('click', () => borrarFecha(p));
     botones.append(corregir, borrar);
-    const hora = estado.horas && estado.horas[p.id];
-    datos.append(crear('b', '', p.nombre));
-    if (hora) datos.append(crearHorario('🇦🇷', 'Argentina', ...enArgentina(p.eligio, hora)), crearHorario('🇪🇸', 'España', p.eligio, hora));
-    else datos.append(crear('small', '', `eligió el ${enTexto(p.eligio)}`));
-    datos.append(botones);
+    const hora = estado.horas[p.id];
+    datos.append(crear('b', '', p.nombre), ...crearHorarios((estado.paises || {})[p.id], p.eligio, hora), botones);
     fila.append(crearHoja(p.fecha), datos);
     return fila;
   }));
@@ -759,7 +763,8 @@ async function guardar(nombre) {
   const confirmo = await preguntar(`${nombre}: ${enTextoLargo(fecha)}`, 'Podés elegir una sola vez y después no se puede cambiar. ¿La guardamos?',
     'Sí, guardar', 'No, volver');
   if (!confirmo) return;
-  const r = await llamar('guardar', { p_nombre: nombre, p_fecha: fecha, p_dispositivo: CELULAR });
+  const r = await llamar('guardar', { p_nombre: nombre, p_fecha: fecha, p_dispositivo: CELULAR,
+    p_pais: paisDeZona(Intl.DateTimeFormat().resolvedOptions().timeZone) });
   if (r.error === 'nombre_existe') return resolverNombreRepetido(nombre);
   if (r.error === 'nombre_invalido') return mostrarErrorNombre('Escribí un nombre de hasta 20 letras.');
   if (r.error && r.error !== 'ya_eligio') { // cambió el día o se cerró el juego mientras elegía

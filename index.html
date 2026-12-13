@@ -6,10 +6,10 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0f4a4c">
-<title>¿Cuándo llega?</title>
-<meta name="description" content="Elegí el día en que creés que nace el bebé y mirá qué eligieron los demás.">
-<meta property="og:title" content="¿Cuándo llega?">
-<meta property="og:description" content="Elegí el día en que creés que nace el bebé y mirá qué eligieron los demás.">
+<title>¿Cuándo llega Hipólito?</title>
+<meta name="description" content="Elegí el día en que creés que nace y mirá qué eligieron los demás.">
+<meta property="og:title" content="¿Cuándo llega Hipólito?">
+<meta property="og:description" content="Elegí el día en que creés que nace y mirá qué eligieron los demás.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext x='16' y='27' font-size='30' text-anchor='middle' fill='%23e0a100'%3E★%3C/text%3E%3C/svg%3E">
 <style>
@@ -43,7 +43,8 @@
   .cielo { display: block; width: calc(100% + 2rem); height: auto; margin: 0 -1rem; }
   .ancho { display: none; }
   @media (min-width: 32rem) { body { overflow-x: clip; } .cielo { overflow: visible; } .ancho { display: inline; } }
-  h1 { margin: -1.1rem 0 0; position: relative; font-size: clamp(2.2rem, 10.5vw, 3rem); line-height: 1.1; font-weight: 800; }
+  h1 { margin: -1.1rem 0 0; position: relative; font-size: clamp(1.5rem, 7vw, 1.9rem); line-height: 1.1; font-weight: 800; }
+  h1 span { display: block; font-size: clamp(3.1rem, 15.5vw, 4.2rem); line-height: 1; }
   h2 { margin: 0; font-size: 1.35rem; line-height: 1.25; font-weight: 800; text-wrap: balance; }
   p { margin: 0; }
   .bajada { margin-top: .5rem; font-size: 1.125rem; text-wrap: balance; }
@@ -167,7 +168,7 @@
       </g>
       <g class="ancho"><use href="#nubes" x="-390"/><use href="#nubes" x="390"/><use href="#nubes" x="-780"/><use href="#nubes" x="780"/><use href="#nubes" x="-1170"/><use href="#nubes" x="1170"/></g>
     </svg>
-    <h1>¿Cuándo llega?</h1>
+    <h1>¿Cuándo llega <span>Hipólito?</span></h1>
     <p class="bajada" id="bajada"></p>
     <p class="probable"><span class="estrella" aria-hidden="true">★</span> Fecha probable: <b>2 de enero</b></p>
     <p class="cantidad" id="cantidad"></p>
@@ -385,17 +386,22 @@ function textoParaVos(yo) {
   return `Vos quedaste ${textoDistancia(yo.distancia)}.`;
 }
 
-// Lugares fijos para las estrellas: a los costados de la luna, sin encimarse.
+// Lugares fijos para las estrellas: una espiral que sale de la luna, como las semillas de un girasol.
+// Primero las grandes, de cerca a lejos; cuando el cielo se llena, chiquitas en los huecos.
 function lugaresDeEstrellas() {
   const lugares = [];
-  for (let i = 0; lugares.length < 60 && i < 4000; i++) {
-    const x = 12 + (i * 0.754877666 % 1) * 366, y = 34 + (i * 0.569840291 % 1) * 150;
-    const lejosDeLaLuna = Math.hypot(x - 195, y - 118) > 92;
-    const separacion = lugares.length < 24 ? 30 : 17;
-    if (lejosDeLaLuna && lugares.every((l) => Math.hypot(x - l.x, y - l.y) > separacion)) {
-      lugares.push({ x, y, r: lugares.length < 24 ? 7 + (i % 3) * 1.6 : 5 });
+  const agregar = (paso, radio) => {
+    for (let i = 0; ; i++) {
+      const d = Math.sqrt(96 ** 2 + paso * i);
+      if (d > 200) return;
+      const angulo = 3.5 + i * 2.39996; // ángulo áureo
+      const x = 195 + d * Math.cos(angulo), y = 118 + d * Math.sin(angulo), r = radio(d);
+      const enElCielo = x > 10 && x < 380 && y > 33 && y < 184;
+      if (enElCielo && lugares.every((l) => Math.hypot(x - l.x, y - l.y) > l.r + r + 3)) lugares.push({ x, y, r });
     }
-  }
+  };
+  agregar(300, (d) => 8.5 - (d - 96) / 40);
+  agregar(61, () => 3.6);
   return lugares;
 }
 
@@ -548,7 +554,7 @@ function mostrarElegir(cantidad) {
 function mostrarTodos(personas, nacimiento) {
   const fechaReal = nacimiento && nacimiento.fecha_real;
   const yo = memoria.leer();
-  $('bajada').textContent = fechaReal ? `¡Ya nació! Llegó el ${enTextoLargo(fechaReal)} a las ${nacimiento.hora_real}, hora de España.` : '¡Listo! Ahora a esperar.';
+  $('bajada').textContent = fechaReal ? `¡Ya nació Hipólito! Llegó el ${enTextoLargo(fechaReal)} a las ${nacimiento.hora_real}, hora de España.` : '¡Listo! Ahora a esperar.';
   const grupos = agruparPorFecha(personas);
   mostrarCantidad(personas.length);
   mostrarCalendarioTodos('calendario-todos', grupos, yo, fechaReal);

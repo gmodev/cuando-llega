@@ -213,6 +213,7 @@
     <div id="calendario-admin"></div>
     <div class="acciones"><button class="boton" id="agregar" type="button">Agregar a alguien sin celular</button></div>
     <p class="error" id="error-admin" role="alert"></p>
+    <p class="nota">Los horarios son de España. Solo los ves vos.</p>
     <ul class="lista" id="lista-admin"></ul>
   </section>
 </main>
@@ -552,7 +553,8 @@ function mostrarAdmin(estado) {
     corregir.addEventListener('click', () => abrirCorreccion(p));
     borrar.addEventListener('click', () => borrarFecha(p));
     botones.append(corregir, borrar);
-    datos.append(crear('b', '', p.nombre), crear('small', '', `eligió el ${enTexto(p.eligio)}`), botones);
+    const hora = estado.horas && estado.horas[p.id];
+    datos.append(crear('b', '', p.nombre), crear('small', '', `eligió el ${enTexto(p.eligio)}${hora ? ` a las ${hora}` : ''}`), botones);
     fila.append(crearHoja(p.fecha), datos);
     return fila;
   }));

@@ -141,13 +141,13 @@
   dialog input { margin-bottom: .9rem; border-color: var(--noche); background: #fff; }
   dialog .error { color: #a3241b; }
   .horario { display: block; }
-  /* En la lista de todos los nombres van seguidos; en la del administrador, uno por fila. */
-  #lista .personas li { display: inline-block; max-width: 100%; margin: 0 .3rem 0 0; }
-  #lista .personas li:not(:last-child)::after { content: ','; }
+  /* En la lista de todos, cada persona va en su etiqueta; en la del administrador, una por fila. */
+  #lista ul.personas { display: flex; flex-wrap: wrap; gap: .4rem; }
+  #lista .personas li { max-width: 100%; margin: 0; padding: .2rem .75rem; border-radius: 1.1rem; background: var(--noche-clara); }
   #lista .personas b { display: inline; }
   #lista .personas .vos, #lista .personas .gano, .tarde { margin-left: .35rem; white-space: nowrap; }
-  .tarde { padding: 0 .45rem; border: 1px solid var(--suave); border-radius: 8px; color: var(--suave); font-size: .875rem; font-weight: 600; }
-  .distancia { color: var(--suave); font-size: .9375rem; }
+  .tarde { padding: 0 .45rem; border: 1px solid var(--suave); border-radius: 8px; color: var(--crema); font-size: .875rem; font-weight: 600; }
+  .distancia { margin-bottom: .35rem; color: var(--suave); font-size: .9375rem; }
   .buscador { margin-top: 1.75rem; scroll-margin-top: .75rem; }
   .buscando { min-height: 100vh; } /* con pocos resultados la página no se acorta, así el buscador no se mueve */
   .buscador + .lista { margin-top: 1rem; }

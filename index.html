@@ -566,8 +566,8 @@ function mostrarTodos(personas, nacimiento) {
       const nombre = crear('b', '', p.nombre);
       if (p.id === yo) nombre.append(crear('span', 'vos', 'vos'));
       if (p.gana) nombre.append(crear('span', 'gano', 'ganó'));
-      const detalle = !fechaReal ? '' : p.fuera ? 'fuera de juego: ya había nacido · ' : `${textoDistancia(p.distancia)} · `;
-      item.append(nombre, crear('small', '', `${detalle}eligió el ${enTexto(p.eligio)}`));
+      item.append(nombre);
+      if (fechaReal) item.append(crear('small', '', p.fuera ? 'fuera de juego: ya había nacido' : textoDistancia(p.distancia)));
       nombres.append(item);
     }
     fila.append(crearHoja(fecha), nombres);

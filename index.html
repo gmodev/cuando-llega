@@ -148,7 +148,8 @@
   #lista .personas .vos, #lista .personas .gano, .tarde { margin-left: .35rem; white-space: nowrap; }
   .tarde { padding: 0 .45rem; border: 1px solid var(--suave); border-radius: 8px; color: var(--suave); font-size: .875rem; font-weight: 600; }
   .distancia { color: var(--suave); font-size: .9375rem; }
-  .buscador { margin-top: 1.75rem; }
+  .buscador { margin-top: 1.75rem; scroll-margin-top: .75rem; }
+  .buscando { min-height: 100vh; } /* con pocos resultados la página no se acorta, así el buscador no se mueve */
   .buscador + .lista { margin-top: 1rem; }
   .botones { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .6rem; }
   .botones .boton { min-height: 2.75rem; padding: .3rem .5rem; }
@@ -214,12 +215,14 @@
     </div>
     <h2 id="titulo-todos" tabindex="-1">Las fechas de todos</h2>
     <div id="calendario-todos"></div>
+    <div id="zona-lista">
     <div class="buscador" id="buscador" hidden>
       <label for="buscar">Buscá a alguien</label>
       <input id="buscar" type="search" placeholder="Escribí un nombre" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search">
     </div>
     <ul class="lista" id="lista"></ul>
     <p class="nota" id="sin-resultados" role="status"></p>
+    </div>
     <p class="nota" id="nota">Se elige una sola vez por celular. Si alguien no tiene, pedile al papá que cargue su fecha.</p>
   </section>
 
@@ -1040,7 +1043,22 @@ $('nombre').addEventListener('input', () => {
 });
 $('d-si').addEventListener('click', () => $('dialogo').close('si'));
 $('d-no').addEventListener('click', () => $('dialogo').close('no'));
-$('buscar').addEventListener('input', () => pintarLista());
+// Al buscar, el buscador sube al principio de la pantalla y se queda ahí: los resultados van justo debajo.
+function subirBuscador(suave) {
+  $('zona-lista').classList.add('buscando');
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('buscador').scrollIntoView({ block: 'start', behavior: suave && !quieto ? 'smooth' : 'auto' });
+}
+$('buscar').addEventListener('click', () => subirBuscador(true));
+$('buscar').addEventListener('input', () => { subirBuscador(false); pintarLista(); });
+$('buscar').addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter' && matchMedia('(pointer: coarse)').matches) ev.target.blur(); // guarda el teclado
+});
+$('buscar').addEventListener('blur', () => { if (!$('buscar').value) $('zona-lista').classList.remove('buscando'); });
+// Cuando aparece el teclado del celular, el navegador puede mover la página.
+if (window.visualViewport) visualViewport.addEventListener('resize', () => {
+  if (document.activeElement === $('buscar')) subirBuscador(false);
+});
 $('reintentar').addEventListener('click', arrancar);
 $('form-corregir').addEventListener('submit', (ev) => { ev.preventDefault(); guardarCorreccion(); });
 // Listas en vez de type="time": ese campo muestra a. m./p. m. según cada celular.

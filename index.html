@@ -124,6 +124,7 @@
   .ganadores p { margin-top: .3rem; }
   #g-vos { margin-top: .9rem; padding-top: .9rem; border-top: 2px solid #e6d8b5; font-weight: 800; }
   #g-vos:empty { display: none; }
+  .papelitos { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
   .nacimiento { margin-bottom: 2rem; padding: 1.2rem 1rem; border: 2px solid var(--linea); border-radius: 22px; }
   .nacimiento p:not(.error) { margin: .3rem 0 1rem; }
   .dos { display: grid; gap: .8rem; }
@@ -378,10 +379,17 @@ function textoGanadores(personas) {
   return [`${varios ? 'Ganaron' : 'Ganó'} ${enLista(ganan.map((p) => p.nombre))}`, detalle];
 }
 
-// Lo que ve cada participante sobre su propia fecha.
+// Lo que ve el ganador en su propio celular, en lugar de su nombre.
+function textoGanaste(yo, personas) {
+  const otros = personas.filter((p) => p.gana && p.id !== yo.id).map((p) => p.nombre);
+  return ['¡Ganaste vos!',
+    yo.distancia === 0 ? '¡Acertaste el día justo!' : `Quedaste ${textoDistancia(yo.distancia)}.`,
+    otros.length ? `Empataste con ${enLista(otros)}.` : ''];
+}
+
+// Lo que ven los demás participantes sobre su propia fecha.
 function textoParaVos(yo) {
   if (!yo) return '';
-  if (yo.gana) return '¡Ganaste vos!';
   if (yo.fuera) return 'Vos elegiste cuando ya había nacido.';
   return `Vos quedaste ${textoDistancia(yo.distancia)}.`;
 }
@@ -560,8 +568,11 @@ function mostrarTodos(personas, nacimiento) {
   mostrarCalendarioTodos('calendario-todos', grupos, yo, fechaReal);
   $('ganadores').hidden = !fechaReal;
   if (fechaReal) {
-    [$('g-titulo').textContent, $('g-detalle').textContent] = textoGanadores(personas);
-    $('g-vos').textContent = textoParaVos(personas.find((p) => p.id === yo));
+    const mia = personas.find((p) => p.id === yo);
+    const gane = Boolean(mia && mia.gana);
+    [$('g-titulo').textContent, $('g-detalle').textContent, $('g-vos').textContent] =
+      gane ? textoGanaste(mia, personas) : [...textoGanadores(personas), textoParaVos(mia)];
+    if (gane) tirarPapelitos();
   }
   $('nota').hidden = Boolean(fechaReal) || !quedanDias(hoy);
   $('lista').replaceChildren(...grupos.map(([fecha, grupo]) => {
@@ -633,6 +644,48 @@ function mostrarAdmin(estado) {
   $('n-reabrir').hidden = !cerrado;
   $('n-error').textContent = '';
   mostrarPantalla('p-admin');
+}
+
+// Papel picado para el ganador: una vez por visita. No se usa si el celular pide menos movimiento.
+let hayPapelitos = true;
+function tirarPapelitos() {
+  if (!hayPapelitos || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  hayPapelitos = false;
+  const lienzo = crear('canvas', 'papelitos');
+  lienzo.setAttribute('aria-hidden', 'true');
+  const ancho = innerWidth, alto = innerHeight, escala = Math.min(devicePixelRatio || 1, 2);
+  lienzo.width = ancho * escala;
+  lienzo.height = alto * escala;
+  document.body.append(lienzo);
+  const c = lienzo.getContext('2d');
+  const colores = ['#ff8f6b', '#ffc94d', '#fdf3dc', '#7fd1c7', '#f06a8a', '#8fb8ff'];
+  const azar = (a, b) => a + Math.random() * (b - a);
+  const papeles = Array.from({ length: ancho < 600 ? 130 : 240 }, (_, i) => ({
+    x: azar(0, ancho), y: azar(-alto * 0.9, -10), caida: azar(150, 290), vaiven: azar(12, 38),
+    fase: azar(0, 6.3), giro: azar(-5, 5), lado: azar(7, 13), color: colores[i % colores.length],
+  }));
+  let inicio = 0;
+  const dibujar = (ahora) => {
+    inicio = inicio || ahora;
+    const t = (ahora - inicio) / 1000;
+    c.setTransform(escala, 0, 0, escala, 0, 0);
+    c.clearRect(0, 0, ancho, alto);
+    let quedan = false;
+    for (const p of papeles) {
+      const y = p.y + p.caida * t;
+      if (y > alto + 20) continue;
+      quedan = true;
+      c.save();
+      c.translate(p.x + Math.sin(t * 2 + p.fase) * p.vaiven, y);
+      c.rotate(p.fase + p.giro * t);
+      c.scale(1, Math.cos(t * 5 + p.fase)); // da vueltas en el aire
+      c.fillStyle = p.color;
+      c.fillRect(-p.lado / 2, -p.lado / 3, p.lado, p.lado / 1.5);
+      c.restore();
+    }
+    if (quedan) requestAnimationFrame(dibujar); else lienzo.remove();
+  };
+  requestAnimationFrame(dibujar);
 }
 
 // Pregunta con dos botones, o muestra algo con uno solo. Devuelve true solo si se toca el primero.

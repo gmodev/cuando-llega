@@ -210,6 +210,7 @@
       </div>
     </form>
     <h2>Las fechas de todos</h2>
+    <div id="calendario-admin"></div>
     <div class="acciones"><button class="boton" id="agregar" type="button">Agregar a alguien sin celular</button></div>
     <p class="error" id="error-admin" role="alert"></p>
     <ul class="lista" id="lista-admin"></ul>
@@ -450,9 +451,9 @@ function mostrarCalendario() {
 }
 
 // Una o dos personas: sus iniciales. Tres o más: cuántas son. Al tocar el día se ven los nombres.
-function mostrarCalendarioTodos(grupos, yo, fechaReal) {
+function mostrarCalendarioTodos(destino, grupos, yo, fechaReal) {
   const porFecha = new Map(grupos);
-  mostrarMeses('calendario-todos', (fecha) => {
+  mostrarMeses(destino, (fecha) => {
     const grupo = porFecha.get(fecha);
     const dia = crear(grupo ? 'button' : 'div', 'dia fuera', partes(fecha).dia);
     if (grupo) dia.className = 'dia con';
@@ -512,7 +513,7 @@ function mostrarTodos(personas, nacimiento) {
   $('bajada').textContent = fechaReal ? `¡Ya nació! Llegó el ${enTextoLargo(fechaReal)} a las ${nacimiento.hora_real}, hora de España.` : '¡Listo! Ahora a esperar.';
   const grupos = agruparPorFecha(personas);
   mostrarCantidad(personas.length);
-  mostrarCalendarioTodos(grupos, yo, fechaReal);
+  mostrarCalendarioTodos('calendario-todos', grupos, yo, fechaReal);
   $('ganadores').hidden = !fechaReal;
   if (fechaReal) [$('g-titulo').textContent, $('g-detalle').textContent] = textoGanadores(personas);
   $('nota').hidden = Boolean(fechaReal) || !quedanDias(hoy);
@@ -537,6 +538,7 @@ function mostrarTodos(personas, nacimiento) {
 function mostrarAdmin(estado) {
   $('bajada').textContent = 'Estás como administrador. No compartas este link.';
   mostrarCantidad(estado.fechas.length);
+  mostrarCalendarioTodos('calendario-admin', agruparPorFecha(estado.fechas), null, estado.fecha_real);
   $('lista-admin').replaceChildren(...estado.fechas.map((p) => {
     const fila = crear('li');
     const datos = crear('div', 'personas');

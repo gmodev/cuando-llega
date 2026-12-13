@@ -48,6 +48,7 @@
   h2 { margin: 0; font-size: 1.35rem; line-height: 1.25; font-weight: 800; text-wrap: balance; }
   p { margin: 0; }
   .bajada { margin-top: .5rem; font-size: 1.125rem; text-wrap: balance; }
+  .bajada strong { display: block; color: var(--oro); font-size: clamp(1.3rem, 7vw, 1.65rem); line-height: 1.25; font-weight: 800; }
   .probable, .cantidad { margin-top: .25rem; color: var(--suave); text-wrap: balance; }
   .probable b { color: var(--crema); font-weight: 600; }
   .estrella { color: var(--oro); }
@@ -169,9 +170,9 @@
       </g>
       <g class="ancho"><use href="#nubes" x="-390"/><use href="#nubes" x="390"/><use href="#nubes" x="-780"/><use href="#nubes" x="780"/><use href="#nubes" x="-1170"/><use href="#nubes" x="1170"/></g>
     </svg>
-    <h1>¿Cuándo llega <span>Hipólito?</span></h1>
+    <h1 id="titulo">¿Cuándo llega <span>Hipólito?</span></h1>
     <p class="bajada" id="bajada"></p>
-    <p class="probable"><span class="estrella" aria-hidden="true">★</span> Fecha probable: <b>2 de enero</b></p>
+    <p class="probable" id="probable"><span class="estrella" aria-hidden="true">★</span> Fecha probable: <b>2 de enero</b></p>
     <p class="cantidad" id="cantidad"></p>
   </header>
 
@@ -364,6 +365,14 @@ function textoCantidad(n) {
 const enLista = (nombres) => nombres.length < 2 ? nombres.join('')
   : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`;
 
+// Cuánto se corrió el nacimiento respecto de la fecha probable.
+function textoPuntualidad(fechaReal) {
+  const dias = Math.round((Date.parse(fechaReal) - Date.parse(FECHA_PROBABLE)) / 86400000);
+  if (dias === 0) return '¡Llegó justo el día esperado!';
+  const cuantos = Math.abs(dias) === 1 ? '1 día' : `${Math.abs(dias)} días`;
+  return dias < 0 ? `Se adelantó ${cuantos}.` : `Se atrasó ${cuantos}.`;
+}
+
 function textoDistancia(dias) {
   if (dias === 0) return 'acertó el día';
   return dias === 1 ? 'a 1 día' : `a ${dias} días`;
@@ -541,6 +550,16 @@ function mostrarErrorNombre(texto) {
   $('campo-nombre').scrollIntoView({ block: 'center' });
 }
 
+// Antes de nacer, el título pregunta; después, anuncia.
+function mostrarEncabezado(cantidad, fechaReal) {
+  const [arriba, nombre] = fechaReal ? ['¡Llegó', 'Hipólito!'] : ['¿Cuándo llega', 'Hipólito?'];
+  $('titulo').replaceChildren(`${arriba} `, crear('span', '', nombre));
+  document.title = `${arriba} ${nombre}`;
+  $('probable').hidden = Boolean(fechaReal);
+  mostrarCantidad(cantidad);
+  if (fechaReal) $('cantidad').textContent = textoPuntualidad(fechaReal);
+}
+
 function mostrarElegir(cantidad) {
   const hayDias = quedanDias(hoy);
   if (!hayDias) soloEntrar = true;
@@ -549,7 +568,7 @@ function mostrarElegir(cantidad) {
   $('bajada').textContent = !hayDias ? 'Ya no quedan días para elegir.'
     : soloEntrar ? 'Escribí el nombre con el que elegiste y mirá las fechas de todos.'
     : 'Elegí el día en que creés que nace.';
-  mostrarCantidad(cantidad);
+  mostrarEncabezado(cantidad, null);
   $('etiqueta-nombre').textContent = soloEntrar ? 'El nombre con el que elegiste' : 'Tu nombre o apodo';
   $('calendario').hidden = soloEntrar;
   $('barra').classList.toggle('suelta', soloEntrar);
@@ -562,9 +581,12 @@ function mostrarElegir(cantidad) {
 function mostrarTodos(personas, nacimiento) {
   const fechaReal = nacimiento && nacimiento.fecha_real;
   const yo = memoria.leer();
-  $('bajada').textContent = fechaReal ? `¡Ya nació Hipólito! Llegó el ${enTextoLargo(fechaReal)} a las ${nacimiento.hora_real}, hora de España.` : '¡Listo! Ahora a esperar.';
+  if (fechaReal) {
+    const dia = enTextoLargo(fechaReal);
+    $('bajada').replaceChildren(crear('strong', '', dia[0].toUpperCase() + dia.slice(1)), ` a las ${nacimiento.hora_real}, hora de España`);
+  } else $('bajada').textContent = '¡Listo! Ahora a esperar.';
   const grupos = agruparPorFecha(personas);
-  mostrarCantidad(personas.length);
+  mostrarEncabezado(personas.length, fechaReal);
   mostrarCalendarioTodos('calendario-todos', grupos, yo, fechaReal);
   $('ganadores').hidden = !fechaReal;
   if (fechaReal) {
@@ -614,7 +636,7 @@ function crearHorarios(pais, fecha, hora) {
 
 function mostrarAdmin(estado) {
   $('bajada').textContent = 'Estás como administrador. No compartas este link.';
-  mostrarCantidad(estado.fechas.length);
+  mostrarEncabezado(estado.fechas.length, estado.fecha_real);
   mostrarCalendarioTodos('calendario-admin', agruparPorFecha(estado.fechas), null, estado.fecha_real);
   $('lista-admin').replaceChildren(...estado.fechas.map((p) => {
     const fila = crear('li');

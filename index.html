@@ -133,6 +133,9 @@
   dialog form { margin-top: 1rem; text-align: left; }
   dialog input { margin-bottom: .9rem; border-color: var(--noche); background: #fff; }
   dialog .error { color: #a3241b; }
+  .horario { display: block; }
+  #horarios { margin: .3rem 0 .5rem; }
+  #horarios .horario { font-size: 1.125rem; font-weight: 600; }
   .botones { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .6rem; }
   .botones .boton { min-height: 2.75rem; padding: .3rem .5rem; }
   dialog::backdrop { background: rgb(4 28 29 / .75); }
@@ -161,6 +164,7 @@
     </svg>
     <h1>¿Cuándo llega?</h1>
     <p class="bajada" id="bajada"></p>
+    <p id="horarios" hidden></p>
     <p class="probable"><span class="estrella" aria-hidden="true">★</span> Fecha probable: <b>2 de enero</b></p>
     <p class="cantidad" id="cantidad"></p>
   </header>
@@ -218,7 +222,7 @@
     <div id="calendario-admin"></div>
     <div class="acciones"><button class="boton" id="agregar" type="button">Agregar a alguien sin celular</button></div>
     <p class="error" id="error-admin" role="alert"></p>
-    <p class="nota">Los horarios son de España. Solo los ves vos.</p>
+    <p class="nota">Debajo de cada nombre, cuándo eligió. Esos horarios solo los ves vos.</p>
     <ul class="lista" id="lista-admin"></ul>
   </section>
 </main>
@@ -324,6 +328,15 @@ function diasDelMes(anio, mes) {
     `${anio}-${String(mes).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`);
 }
 
+// De hora de España a hora de Argentina. Son 4 horas de diferencia hasta el 28/3/2027,
+// cuando España cambia la hora; el juego termina mucho antes.
+function enArgentina(fecha, hora) {
+  const d = new Date(`${fecha}T${hora}:00Z`);
+  d.setUTCHours(d.getUTCHours() - 4);
+  const texto = d.toISOString();
+  return [texto.slice(0, 10), texto.slice(11, 16)];
+}
+
 function agruparPorFecha(personas) {
   const grupos = new Map();
   for (const p of personas) grupos.set(p.fecha, [...(grupos.get(p.fecha) || []), p]);
@@ -391,6 +404,7 @@ function crear(etiqueta, clase, texto) {
 
 function mostrarPantalla(cual) {
   for (const id of ['p-aviso', 'p-elegir', 'p-todos', 'p-admin']) $(id).hidden = id !== cual;
+  if (cual !== 'p-todos') $('horarios').hidden = true;
 }
 
 function mostrarAviso(texto, conReintento) {
@@ -516,11 +530,16 @@ function mostrarElegir(cantidad) {
 function mostrarTodos(personas, nacimiento) {
   const fechaReal = nacimiento && nacimiento.fecha_real;
   const yo = memoria.leer();
-  $('bajada').textContent = fechaReal ? `¡Ya nació! Llegó el ${enTextoLargo(fechaReal)} a las ${nacimiento.hora_real}, hora de España.` : '¡Listo! Ahora a esperar.';
+  $('bajada').textContent = fechaReal ? `¡Ya nació! Llegó el ${enTextoLargo(fechaReal)}.` : '¡Listo! Ahora a esperar.';
   const grupos = agruparPorFecha(personas);
   mostrarCantidad(personas.length);
   mostrarCalendarioTodos('calendario-todos', grupos, yo, fechaReal);
   $('ganadores').hidden = !fechaReal;
+  $('horarios').hidden = !fechaReal;
+  if (fechaReal) {
+    $('horarios').replaceChildren(crearHorario('🇪🇸', 'España', fechaReal, nacimiento.hora_real),
+      crearHorario('🇦🇷', 'Argentina', ...enArgentina(fechaReal, nacimiento.hora_real)));
+  }
   if (fechaReal) [$('g-titulo').textContent, $('g-detalle').textContent] = textoGanadores(personas);
   $('nota').hidden = Boolean(fechaReal) || !quedanDias(hoy);
   $('lista').replaceChildren(...grupos.map(([fecha, grupo]) => {
@@ -541,6 +560,15 @@ function mostrarTodos(personas, nacimiento) {
   mostrarPantalla('p-todos');
 }
 
+function crearHorario(bandera, pais, fecha, hora) {
+  const fila = crear('small', 'horario');
+  const icono = crear('span', '', bandera);
+  icono.setAttribute('role', 'img');
+  icono.setAttribute('aria-label', pais);
+  fila.append(icono, ` ${enTexto(fecha)}, ${hora}`);
+  return fila;
+}
+
 function mostrarAdmin(estado) {
   $('bajada').textContent = 'Estás como administrador. No compartas este link.';
   mostrarCantidad(estado.fechas.length);
@@ -559,7 +587,10 @@ function mostrarAdmin(estado) {
     borrar.addEventListener('click', () => borrarFecha(p));
     botones.append(corregir, borrar);
     const hora = estado.horas && estado.horas[p.id];
-    datos.append(crear('b', '', p.nombre), crear('small', '', `eligió el ${enTexto(p.eligio)}${hora ? ` a las ${hora}` : ''}`), botones);
+    datos.append(crear('b', '', p.nombre));
+    if (hora) datos.append(crearHorario('🇦🇷', 'Argentina', ...enArgentina(p.eligio, hora)), crearHorario('🇪🇸', 'España', p.eligio, hora));
+    else datos.append(crear('small', '', `eligió el ${enTexto(p.eligio)}`));
+    datos.append(botones);
     fila.append(crearHoja(p.fecha), datos);
     return fila;
   }));

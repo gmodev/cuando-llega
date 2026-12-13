@@ -26,6 +26,7 @@
     --tinta: #3b1206;
     --oro: #ffc94d;
     --radio: 16px;
+    --persona: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='5.5' r='4.5'/%3E%3Cpath d='M1 20c0-11 18-11 18 0z'/%3E%3C/svg%3E");
   }
   *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -89,6 +90,10 @@
   .fichas { display: flex; justify-content: center; }
   .fichas b { min-width: 1.3rem; height: 1.3rem; padding: 0 .2rem; border-radius: 1rem; background: var(--crema); color: var(--noche); font-size: .8125rem; font-weight: 800; line-height: 1.3rem; }
   .fichas b + b { margin-left: -.2rem; box-shadow: -2px 0 0 var(--noche-clara); }
+  .fichas .varios { display: flex; align-items: center; gap: .15rem; padding: 0 .4rem; }
+  .fichas .varios::after { content: ""; width: .7rem; height: .7rem; background: currentColor; -webkit-mask: var(--persona) center/contain no-repeat; mask: var(--persona) center/contain no-repeat; }
+  button.dia.con { cursor: pointer; }
+  .nota { margin-top: 1rem; color: var(--suave); text-align: center; text-wrap: balance; }
   .fichas .mia { background: var(--coral); color: var(--tinta); }
 
   .barra {
@@ -167,7 +172,7 @@
     <form id="formulario" novalidate autocomplete="off">
       <div id="campo-nombre">
         <label for="nombre" id="etiqueta-nombre">Tu nombre o apodo</label>
-        <input id="nombre" maxlength="40" autocapitalize="words" enterkeyhint="done" aria-describedby="error-nombre">
+        <input id="nombre" maxlength="20" autocapitalize="words" enterkeyhint="done" aria-describedby="error-nombre">
         <p class="error" id="error-nombre" role="alert"></p>
       </div>
       <div id="calendario"></div>
@@ -177,7 +182,6 @@
       </div>
     </form>
     <button class="enlace" id="ya-elegi" type="button">Ya elegí desde otro celular</button>
-    <button class="enlace" id="volver" type="button">Volver a las fechas de todos</button>
   </section>
 
   <section id="p-todos" hidden>
@@ -186,9 +190,9 @@
       <p id="g-detalle"></p>
     </div>
     <h2 id="titulo-todos" tabindex="-1">Las fechas de todos</h2>
-    <div id="calendario-todos" aria-hidden="true"></div>
+    <div id="calendario-todos"></div>
     <ul class="lista" id="lista"></ul>
-    <div class="acciones"><button class="boton" id="otra" type="button">Cargar la fecha de otra persona</button></div>
+    <p class="nota" id="nota">Se elige una sola vez por celular. Si alguien no tiene, pedile al papá que cargue su fecha.</p>
   </section>
 
   <section id="p-admin" hidden>
@@ -205,7 +209,8 @@
         <button class="boton" id="n-reabrir" type="button">Reabrir el juego</button>
       </div>
     </form>
-    <h2>Corregir o borrar</h2>
+    <h2>Las fechas de todos</h2>
+    <div class="acciones"><button class="boton" id="agregar" type="button">Agregar a alguien sin celular</button></div>
     <p class="error" id="error-admin" role="alert"></p>
     <ul class="lista" id="lista-admin"></ul>
   </section>
@@ -215,12 +220,12 @@
   <h2 id="c-titulo">Corregir</h2>
   <form id="form-corregir" novalidate autocomplete="off">
     <label for="c-nombre">Nombre o apodo</label>
-    <input id="c-nombre" maxlength="40">
+    <input id="c-nombre" maxlength="20">
     <label for="c-fecha">Fecha elegida</label>
     <input id="c-fecha" type="date" min="2026-12-01" max="2027-01-16">
     <p class="error" id="c-error" role="alert"></p>
     <div class="acciones">
-      <button class="boton principal" type="submit">Guardar la corrección</button>
+      <button class="boton principal" type="submit">Guardar</button>
       <button class="boton" id="c-cancelar" type="button">Cancelar</button>
     </div>
   </form>
@@ -245,6 +250,7 @@ const FECHA_PROBABLE = '2027-01-02';
 const ULTIMO_DIA = '2027-01-16';
 const MESES_VISIBLES = [[2026, 12], [2027, 1]];
 const MEMORIA = 'cuando-llega-yo';
+const MEMORIA_CELULAR = 'cuando-llega-celular';
 const CLAVE_ADMIN = new URLSearchParams(location.hash.slice(1)).get('admin'); // solo en el link secreto
 
 // ---------- Datos: única puerta a Supabase ----------
@@ -271,6 +277,23 @@ const memoria = {
   guardar(id) { try { localStorage.setItem(MEMORIA, id); } catch { /* sin memoria */ } },
   borrar() { try { localStorage.removeItem(MEMORIA); } catch { /* sin memoria */ } },
 };
+
+// Número al azar que identifica a este navegador: la base acepta una fecha por cada uno.
+function uuidAlAzar() {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 15) | 64;
+  b[8] = (b[8] & 63) | 128;
+  return [...b].map((n) => n.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
+}
+const CELULAR = (() => {
+  const nuevo = uuidAlAzar();
+  try {
+    const guardado = localStorage.getItem(MEMORIA_CELULAR);
+    if (guardado) return guardado;
+    localStorage.setItem(MEMORIA_CELULAR, nuevo);
+  } catch { /* sin memoria */ }
+  return nuevo;
+})();
 
 // ---------- Lógica: funciones puras. Las fechas son textos AAAA-MM-DD ----------
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
@@ -347,7 +370,6 @@ function puntasDeEstrella({ x, y, r }) {
 // ---------- Estado de la página ----------
 let hoy = null;          // día de hoy en España, lo dice la base
 let elegida = null;      // fecha tocada en el calendario
-let paraOtra = false;    // cargando la fecha de otra persona
 let soloEntrar = false;  // entrando con un nombre que ya eligió
 let ocupado = false;
 
@@ -427,22 +449,27 @@ function mostrarCalendario() {
   mostrarElegida();
 }
 
-// Cada persona con su inicial sobre el día que eligió. Si son más de dos, "+N".
+// Una o dos personas: sus iniciales. Tres o más: cuántas son. Al tocar el día se ven los nombres.
 function mostrarCalendarioTodos(grupos, yo, fechaReal) {
   const porFecha = new Map(grupos);
   mostrarMeses('calendario-todos', (fecha) => {
-    const dia = crear('div', 'dia fuera', partes(fecha).dia);
     const grupo = porFecha.get(fecha);
+    const dia = crear(grupo ? 'button' : 'div', 'dia fuera', partes(fecha).dia);
     if (grupo) dia.className = 'dia con';
     if (fecha === fechaReal) dia.classList.add('real');
     if (!grupo) return dia;
     const mia = (p) => p.id === yo;
     const orden = [...grupo].sort((a, b) => mia(b) - mia(a));
     const fichas = crear('div', 'fichas');
-    for (const p of orden.slice(0, grupo.length > 2 ? 1 : 2)) {
-      fichas.append(crear('b', mia(p) ? 'mia' : '', [...p.nombre][0].toUpperCase()));
+    if (grupo.length > 2) {
+      fichas.append(crear('b', 'varios' + (grupo.some(mia) ? ' mia' : ''), grupo.length));
+    } else {
+      for (const p of orden) fichas.append(crear('b', mia(p) ? 'mia' : '', [...p.nombre][0].toUpperCase()));
     }
-    if (grupo.length > 2) fichas.append(crear('b', '', `+${grupo.length - 1}`));
+    const nombres = enLista(orden.map((p) => p.nombre));
+    dia.type = 'button';
+    dia.setAttribute('aria-label', `${enTextoLargo(fecha)}: ${nombres}`);
+    dia.addEventListener('click', () => preguntar(enTextoLargo(fecha).replace(/^./, (c) => c.toUpperCase()), nombres, 'Cerrar'));
     dia.append(fichas);
     return dia;
   });
@@ -468,16 +495,13 @@ function mostrarElegir(cantidad) {
   limpiarErrores();
   $('bajada').textContent = !hayDias ? 'Ya no quedan días para elegir.'
     : soloEntrar ? 'Escribí el nombre con el que elegiste y mirá las fechas de todos.'
-    : paraOtra ? 'Cargá el día que eligió la otra persona.'
     : 'Elegí el día en que creés que nace.';
   mostrarCantidad(cantidad);
-  $('etiqueta-nombre').textContent = paraOtra ? 'Nombre o apodo de esa persona'
-    : soloEntrar ? 'El nombre con el que elegiste' : 'Tu nombre o apodo';
+  $('etiqueta-nombre').textContent = soloEntrar ? 'El nombre con el que elegiste' : 'Tu nombre o apodo';
   $('calendario').hidden = soloEntrar;
   $('barra').classList.toggle('suelta', soloEntrar);
-  $('ya-elegi').hidden = paraOtra || !hayDias;
+  $('ya-elegi').hidden = !hayDias;
   $('ya-elegi').textContent = soloEntrar ? 'Todavía no elegí' : 'Ya elegí desde otro celular';
-  $('volver').hidden = !paraOtra;
   mostrarCalendario();
   mostrarPantalla('p-elegir');
 }
@@ -491,7 +515,7 @@ function mostrarTodos(personas, nacimiento) {
   mostrarCalendarioTodos(grupos, yo, fechaReal);
   $('ganadores').hidden = !fechaReal;
   if (fechaReal) [$('g-titulo').textContent, $('g-detalle').textContent] = textoGanadores(personas);
-  $('otra').hidden = Boolean(fechaReal) || !quedanDias(hoy);
+  $('nota').hidden = Boolean(fechaReal) || !quedanDias(hoy);
   $('lista').replaceChildren(...grupos.map(([fecha, grupo]) => {
     const fila = crear('li');
     const nombres = crear('ul', 'personas');
@@ -542,12 +566,13 @@ function mostrarAdmin(estado) {
   mostrarPantalla('p-admin');
 }
 
-// Pregunta con dos botones. Devuelve true solo si se toca el primero.
+// Pregunta con dos botones, o muestra algo con uno solo. Devuelve true solo si se toca el primero.
 function preguntar(titulo, texto, si, no) {
   $('d-titulo').textContent = titulo;
   $('d-texto').textContent = texto;
   $('d-si').textContent = si;
-  $('d-no').textContent = no;
+  $('d-no').textContent = no || '';
+  $('d-no').hidden = !no;
   const d = $('dialogo');
   return new Promise((listo) => {
     d.returnValue = '';
@@ -563,7 +588,7 @@ async function cargar() {
   hoy = estado.hoy;
   if (estado.fecha_real) return mostrarTodos(estado.fechas, estado);
   const yo = memoria.leer();
-  if (yo && !paraOtra) {
+  if (yo) {
     const r = await llamar('volver', { p_id: yo });
     if (r.fechas) return mostrarTodos(r.fechas);
     memoria.borrar(); // el administrador la borró
@@ -624,17 +649,18 @@ async function reabrirJuego() {
 }
 
 let corrigiendo = null;
-function abrirCorreccion(p) {
+function abrirCorreccion(p) { // sin persona, agrega una nueva
   corrigiendo = p;
-  $('c-nombre').value = p.nombre;
-  $('c-fecha').value = p.fecha;
+  $('c-titulo').textContent = p ? 'Corregir' : 'Agregar a alguien';
+  $('c-nombre').value = p ? p.nombre : '';
+  $('c-fecha').value = p ? p.fecha : '';
   $('c-error').textContent = '';
   $('corregir').showModal();
 }
 
 const ERRORES_CORRECCION = {
   nombre_existe: 'Ya hay otra persona con ese nombre.',
-  nombre_invalido: 'Escribí un nombre de hasta 40 letras.',
+  nombre_invalido: 'Escribí un nombre de hasta 20 letras.',
   fecha_invalida: 'Elegí un día entre el 1 de diciembre y el 16 de enero.',
   no_existe: 'Esa fecha ya no está. Cerrá y recargá la página.',
 };
@@ -643,8 +669,9 @@ async function guardarCorreccion() {
   ocupado = true;
   $('c-error').textContent = '';
   try {
-    const r = await llamar('admin_corregir', { p_clave: CLAVE_ADMIN, p_id: corrigiendo.id,
-      p_nombre: $('c-nombre').value, p_fecha: $('c-fecha').value || null });
+    const datos = { p_clave: CLAVE_ADMIN, p_nombre: $('c-nombre').value, p_fecha: $('c-fecha').value || null };
+    const r = corrigiendo ? await llamar('admin_corregir', { ...datos, p_id: corrigiendo.id })
+      : await llamar('admin_agregar', datos);
     if (r.error) {
       $('c-error').textContent = ERRORES_CORRECCION[r.error] || 'No se pudo guardar.';
       return;
@@ -682,35 +709,25 @@ async function entrarCon(nombre) {
 }
 
 async function resolverNombreRepetido(nombre) {
-  const otroNombre = `Ya hay alguien con ese nombre. Agregale algo, por ejemplo "${nombre.slice(0, 24)} de Rosario".`;
-  if (paraOtra) {
-    const es = await preguntar(`Ya está la fecha de ${nombre}`, 'Esa fecha ya se guardó y no se puede cambiar. ¿Es la misma persona?',
-      'Sí, es la misma', 'No, es otra');
-    if (!es) return mostrarErrorNombre(otroNombre);
-    paraOtra = false;
-    await cargar();
-    return irArriba();
-  }
   const soy = await preguntar('¿Sos vos?', `${nombre} ya eligió una fecha. Si sos vos, mirá las de todos. La tuya queda como estaba.`,
     'Sí, soy yo', 'No, soy otra persona');
-  return soy ? entrarCon(nombre) : mostrarErrorNombre(otroNombre);
+  return soy ? entrarCon(nombre) : mostrarErrorNombre('Ya hay alguien con ese nombre. Agregale algo, por ejemplo la inicial de tu apellido.');
 }
 
 async function guardar(nombre) {
   const fecha = elegida;
-  const confirmo = await preguntar(`${nombre}: ${enTextoLargo(fecha)}`, 'Después de guardar no se puede cambiar. ¿La guardamos?',
+  const confirmo = await preguntar(`${nombre}: ${enTextoLargo(fecha)}`, 'Podés elegir una sola vez y después no se puede cambiar. ¿La guardamos?',
     'Sí, guardar', 'No, volver');
   if (!confirmo) return;
-  const r = await llamar('guardar', { p_nombre: nombre, p_fecha: fecha });
+  const r = await llamar('guardar', { p_nombre: nombre, p_fecha: fecha, p_dispositivo: CELULAR });
   if (r.error === 'nombre_existe') return resolverNombreRepetido(nombre);
-  if (r.error === 'nombre_invalido') return mostrarErrorNombre('Escribí un nombre de hasta 40 letras.');
-  if (r.error) { // cambió el día o se cerró el juego mientras elegía
+  if (r.error === 'nombre_invalido') return mostrarErrorNombre('Escribí un nombre de hasta 20 letras.');
+  if (r.error && r.error !== 'ya_eligio') { // cambió el día o se cerró el juego mientras elegía
     await cargar();
     if (r.error === 'fecha_invalida') $('error-guardar').textContent = 'Ese día ya no se puede elegir. Tocá otro.';
     return;
   }
-  if (!paraOtra) memoria.guardar(r.id);
-  paraOtra = false;
+  memoria.guardar(r.id);
   elegida = null;
   $('nombre').value = '';
   mostrarTodos(r.fechas);
@@ -722,7 +739,7 @@ $('formulario').addEventListener('submit', async (ev) => {
   if (ocupado) return;
   limpiarErrores();
   const nombre = limpiar($('nombre').value);
-  if (!nombre) return mostrarErrorNombre(paraOtra ? 'Escribí el nombre de esa persona.' : 'Escribí tu nombre.');
+  if (!nombre) return mostrarErrorNombre('Escribí tu nombre.');
   if (!soloEntrar && !elegida) {
     $('error-guardar').textContent = 'Tocá un día en el calendario.';
     return;
@@ -756,11 +773,10 @@ $('reintentar').addEventListener('click', arrancar);
 $('form-corregir').addEventListener('submit', (ev) => { ev.preventDefault(); guardarCorreccion(); });
 $('form-nacimiento').addEventListener('submit', (ev) => { ev.preventDefault(); cargarNacimiento(); });
 $('n-reabrir').addEventListener('click', reabrirJuego);
+$('agregar').addEventListener('click', () => abrirCorreccion(null));
 $('c-cancelar').addEventListener('click', () => $('corregir').close());
 window.addEventListener('hashchange', () => location.reload());
 $('ya-elegi').addEventListener('click', () => { soloEntrar = !soloEntrar; arrancar(); });
-$('otra').addEventListener('click', () => { paraOtra = true; elegida = null; $('nombre').value = ''; arrancar(); });
-$('volver').addEventListener('click', () => { paraOtra = false; elegida = null; $('nombre').value = ''; arrancar(); });
 
 // Al volver a la pestaña se actualizan las fechas, sin molestar a quien está eligiendo.
 document.addEventListener('visibilitychange', () => {

@@ -141,6 +141,15 @@
   dialog input { margin-bottom: .9rem; border-color: var(--noche); background: #fff; }
   dialog .error { color: #a3241b; }
   .horario { display: block; }
+  /* En la lista de todos los nombres van seguidos; en la del administrador, uno por fila. */
+  #lista .personas li { display: inline-block; max-width: 100%; margin: 0 .3rem 0 0; }
+  #lista .personas li:not(:last-child)::after { content: ','; }
+  #lista .personas b { display: inline; }
+  #lista .personas .vos, #lista .personas .gano, .tarde { margin-left: .35rem; white-space: nowrap; }
+  .tarde { padding: 0 .45rem; border: 1px solid var(--suave); border-radius: 8px; color: var(--suave); font-size: .875rem; font-weight: 600; }
+  .distancia { color: var(--suave); font-size: .9375rem; }
+  .buscador { margin-top: 1.75rem; }
+  .buscador + .lista { margin-top: 1rem; }
   .botones { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .6rem; }
   .botones .boton { min-height: 2.75rem; padding: .3rem .5rem; }
   dialog::backdrop { background: rgb(4 28 29 / .75); }
@@ -205,7 +214,12 @@
     </div>
     <h2 id="titulo-todos" tabindex="-1">Las fechas de todos</h2>
     <div id="calendario-todos"></div>
+    <div class="buscador" id="buscador" hidden>
+      <label for="buscar">Buscá a alguien</label>
+      <input id="buscar" type="search" placeholder="Escribí un nombre" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search">
+    </div>
     <ul class="lista" id="lista"></ul>
+    <p class="nota" id="sin-resultados" role="status"></p>
     <p class="nota" id="nota">Se elige una sola vez por celular. Si alguien no tiene, pedile al papá que cargue su fecha.</p>
   </section>
 
@@ -268,6 +282,7 @@ const CLAVE_PUBLICA = 'sb_publishable_COpzpIniVYNfPvMCzWqFCw_8Jb_DSfC'; // es p�
 const FECHA_PROBABLE = '2027-01-02';
 const ULTIMO_DIA = '2027-01-16';
 const MESES_VISIBLES = [[2026, 12], [2027, 1]];
+const GENTE_PARA_BUSCAR = 12; // con menos personas el buscador no hace falta
 const MEMORIA = 'cuando-llega-yo';
 const MEMORIA_CELULAR = 'cuando-llega-celular';
 const CLAVE_ADMIN = new URLSearchParams(location.hash.slice(1)).get('admin'); // solo en el link secreto
@@ -328,6 +343,8 @@ const enTexto = (fecha) => { const p = partes(fecha); return `${p.dia} de ${p.me
 const enTextoLargo = (fecha) => `${partes(fecha).nombreDia} ${enTexto(fecha)}`;
 const elegible = (fecha, hoy) => fecha >= hoy && fecha <= ULTIMO_DIA;
 const quedanDias = (hoy) => hoy <= ULTIMO_DIA;
+// Para buscar sin fijarse en mayúsculas ni acentos.
+const simple = (texto) => limpiar(texto).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const limpiar = (nombre) => nombre.normalize('NFC').replace(/\s+/g, ' ').trim();
 
 function diasDelMes(anio, mes) {
@@ -371,6 +388,13 @@ function textoPuntualidad(fechaReal) {
   if (dias === 0) return '¡Llegó justo el día esperado!';
   const cuantos = Math.abs(dias) === 1 ? '1 día' : `${Math.abs(dias)} días`;
   return dias < 0 ? `Se adelantó ${cuantos}.` : `Se atrasó ${cuantos}.`;
+}
+
+// La distancia es la misma para todos los que eligieron ese día: se dice una sola vez.
+function textoGrupo(enJuego) {
+  if (!enJuego.length) return 'fuera de juego: ya había nacido';
+  if (enJuego.length > 1 && enJuego[0].distancia === 0) return 'acertaron el día';
+  return textoDistancia(enJuego[0].distancia);
 }
 
 function textoDistancia(dias) {
@@ -578,6 +602,33 @@ function mostrarElegir(cantidad) {
   mostrarPantalla('p-elegir');
 }
 
+let pintarLista = () => {}; // repite la lista con lo último que se cargó
+
+// Una fila por fecha con todos sus nombres, o solo los que coinciden con lo buscado.
+function mostrarLista(personas, yo, fechaReal) {
+  const buscado = $('buscador').hidden ? '' : simple($('buscar').value);
+  const encontradas = personas.filter((p) => simple(p.nombre).includes(buscado));
+  $('lista').replaceChildren(...agruparPorFecha(encontradas).map(([fecha, grupo]) => {
+    const fila = crear('li');
+    const datos = crear('div', 'personas');
+    const enJuego = grupo.filter((p) => !p.fuera);
+    if (fechaReal) datos.append(crear('p', 'distancia', textoGrupo(enJuego)));
+    const nombres = crear('ul', 'personas');
+    for (const p of grupo) {
+      const item = crear('li');
+      item.append(crear('b', '', p.nombre));
+      if (p.id === yo) item.append(crear('span', 'vos', 'vos'));
+      if (p.gana) item.append(crear('span', 'gano', 'ganó'));
+      if (p.fuera && enJuego.length) item.append(crear('span', 'tarde', 'fuera de juego'));
+      nombres.append(item);
+    }
+    datos.append(nombres);
+    fila.append(crearHoja(fecha), datos);
+    return fila;
+  }));
+  $('sin-resultados').textContent = encontradas.length ? '' : 'No hay nadie con ese nombre.';
+}
+
 function mostrarTodos(personas, nacimiento) {
   const fechaReal = nacimiento && nacimiento.fecha_real;
   const yo = memoria.leer();
@@ -597,21 +648,9 @@ function mostrarTodos(personas, nacimiento) {
     if (gane) tirarPapelitos();
   }
   $('nota').hidden = Boolean(fechaReal) || !quedanDias(hoy);
-  $('lista').replaceChildren(...grupos.map(([fecha, grupo]) => {
-    const fila = crear('li');
-    const nombres = crear('ul', 'personas');
-    for (const p of grupo) {
-      const item = crear('li');
-      const nombre = crear('b', '', p.nombre);
-      if (p.id === yo) nombre.append(crear('span', 'vos', 'vos'));
-      if (p.gana) nombre.append(crear('span', 'gano', 'ganó'));
-      item.append(nombre);
-      if (fechaReal) item.append(crear('small', '', p.fuera ? 'fuera de juego: ya había nacido' : textoDistancia(p.distancia)));
-      nombres.append(item);
-    }
-    fila.append(crearHoja(fecha), nombres);
-    return fila;
-  }));
+  $('buscador').hidden = personas.length < GENTE_PARA_BUSCAR;
+  pintarLista = () => mostrarLista(personas, yo, fechaReal);
+  pintarLista();
   mostrarPantalla('p-todos');
 }
 
@@ -1001,6 +1040,7 @@ $('nombre').addEventListener('input', () => {
 });
 $('d-si').addEventListener('click', () => $('dialogo').close('si'));
 $('d-no').addEventListener('click', () => $('dialogo').close('no'));
+$('buscar').addEventListener('input', () => pintarLista());
 $('reintentar').addEventListener('click', arrancar);
 $('form-corregir').addEventListener('submit', (ev) => { ev.preventDefault(); guardarCorreccion(); });
 // Listas en vez de type="time": ese campo muestra a. m./p. m. según cada celular.

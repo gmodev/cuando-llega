@@ -679,13 +679,20 @@ async function borrarFecha(p) {
   }
 }
 
+// La base ya rechazó la fecha: acá solo se explica por qué.
+function textoErrorNacimiento(fecha) {
+  if (fecha < '2026-12-01') return 'El día tiene que ser del 1 de diciembre en adelante.';
+  const ahora = new Date().toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' });
+  return `Esa hora todavía no llegó: en España son las ${ahora} del ${enTexto(hoy)}. Cargalo después de que nazca.`;
+}
+
 async function cerrarJuego(fecha, hora) {
   if (ocupado) return;
   ocupado = true;
   $('n-error').textContent = '';
   try {
     const r = await llamar('admin_cerrar', { p_clave: CLAVE_ADMIN, p_fecha: fecha, p_hora: hora });
-    if (r.error) $('n-error').textContent = 'Revisá el día y la hora: tienen que ser de diciembre en adelante y ya haber pasado.';
+    if (r.error) $('n-error').textContent = textoErrorNacimiento(fecha);
     else mostrarAdmin(r);
   } catch {
     $('n-error').textContent = 'No pudimos conectarnos. Probá de nuevo.';

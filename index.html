@@ -41,6 +41,8 @@
   main { max-width: 31rem; margin: 0 auto; padding: 0 1rem 2rem; }
   header { text-align: center; }
   .cielo { display: block; width: calc(100% + 2rem); height: auto; margin: 0 -1rem; }
+  .ancho { display: none; }
+  @media (min-width: 32rem) { body { overflow-x: clip; } .cielo { overflow: visible; } .ancho { display: inline; } }
   h1 { margin: -1.1rem 0 0; position: relative; font-size: clamp(2.2rem, 10.5vw, 3rem); line-height: 1.1; font-weight: 800; }
   h2 { margin: 0; font-size: 1.35rem; line-height: 1.25; font-weight: 800; text-wrap: balance; }
   p { margin: 0; }
@@ -119,6 +121,8 @@
   .ganadores { margin-bottom: 1.75rem; padding: 1.4rem 1rem; border-radius: 22px; background: var(--crema); color: var(--noche); text-align: center; }
   .ganadores h2 { font-size: 1.7rem; overflow-wrap: anywhere; }
   .ganadores p { margin-top: .3rem; }
+  #g-vos { margin-top: .9rem; padding-top: .9rem; border-top: 2px solid #e6d8b5; font-weight: 800; }
+  #g-vos:empty { display: none; }
   .nacimiento { margin-bottom: 2rem; padding: 1.2rem 1rem; border: 2px solid var(--linea); border-radius: 22px; }
   .nacimiento p:not(.error) { margin: .3rem 0 1rem; }
   .dos { display: grid; gap: .8rem; }
@@ -157,8 +161,11 @@
         <circle cx="168" cy="92" r="15"/><circle cx="216" cy="78" r="8"/><circle cx="228" cy="122" r="19"/><circle cx="180" cy="146" r="10"/><circle cx="147" cy="126" r="6"/><circle cx="208" cy="170" r="13"/>
       </g>
       <g id="estrellas" fill="#ffc94d"></g>
+      <g id="nubes">
       <path d="M0 214c24-20 52-20 70-4 16-24 58-26 76 0 20-14 44-10 54 6 18-20 54-22 72-2 18-18 50-18 64-2 16-12 38-12 54 0v38H0z" fill="#1d6466"/>
       <path d="M0 232c30-14 58-12 78 0 26-16 62-14 84 2 24-16 60-16 84-2 26-14 58-14 78 0 22-12 44-12 66-2v20H0z" fill="#0f4a4c"/>
+      </g>
+      <g class="ancho"><use href="#nubes" x="-390"/><use href="#nubes" x="390"/><use href="#nubes" x="-780"/><use href="#nubes" x="780"/><use href="#nubes" x="-1170"/><use href="#nubes" x="1170"/></g>
     </svg>
     <h1>¿Cuándo llega?</h1>
     <p class="bajada" id="bajada"></p>
@@ -191,6 +198,7 @@
     <div class="ganadores" id="ganadores" hidden>
       <h2 id="g-titulo"></h2>
       <p id="g-detalle"></p>
+      <p id="g-vos"></p>
     </div>
     <h2 id="titulo-todos" tabindex="-1">Las fechas de todos</h2>
     <div id="calendario-todos"></div>
@@ -369,6 +377,14 @@ function textoGanadores(personas) {
   return [`${varios ? 'Ganaron' : 'Ganó'} ${enLista(ganan.map((p) => p.nombre))}`, detalle];
 }
 
+// Lo que ve cada participante sobre su propia fecha.
+function textoParaVos(yo) {
+  if (!yo) return '';
+  if (yo.gana) return '¡Ganaste vos!';
+  if (yo.fuera) return 'Vos elegiste cuando ya había nacido.';
+  return `Vos quedaste ${textoDistancia(yo.distancia)}.`;
+}
+
 // Lugares fijos para las estrellas: a los costados de la luna, sin encimarse.
 function lugaresDeEstrellas() {
   const lugares = [];
@@ -537,7 +553,10 @@ function mostrarTodos(personas, nacimiento) {
   mostrarCantidad(personas.length);
   mostrarCalendarioTodos('calendario-todos', grupos, yo, fechaReal);
   $('ganadores').hidden = !fechaReal;
-  if (fechaReal) [$('g-titulo').textContent, $('g-detalle').textContent] = textoGanadores(personas);
+  if (fechaReal) {
+    [$('g-titulo').textContent, $('g-detalle').textContent] = textoGanadores(personas);
+    $('g-vos').textContent = textoParaVos(personas.find((p) => p.id === yo));
+  }
   $('nota').hidden = Boolean(fechaReal) || !quedanDias(hoy);
   $('lista').replaceChildren(...grupos.map(([fecha, grupo]) => {
     const fila = crear('li');
